@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import {
   findSnapshot,
@@ -114,5 +115,30 @@ describe('snapshots', () => {
     assert.equal((await findSnapshot(repo.root, latest.name)).commit, latest.commit);
     assert.equal((await findSnapshot(repo.root, latest.commit.slice(0, 8))).commit, latest.commit);
     await assert.rejects(findSnapshot(repo.root, 'nope'), /no snapshot "nope"/);
+  });
+});
+
+describe('snapshots and racy git', () => {
+  it('records a same-size edit made in the same tick as the last index write', async () => {
+    const repo = await createRepo();
+    try {
+      // Pin every timestamp to one instant T so the index entry for `racy`
+      // is racily clean: file mtime == entry mtime == index mtime. Only git's
+      // racy-git check (entry mtime >= index mtime) makes it re-hash the file.
+      const tick = new Date('2020-01-01T00:00:00Z');
+      const file = path.join(repo.root, 'racy');
+      await repo.git('config', 'core.trustctime', 'false');
+      repo.write('racy', 'old');
+      fs.utimesSync(file, tick, tick);
+      await repo.git('add', 'racy');
+      repo.write('racy', 'new');
+      fs.utimesSync(file, tick, tick);
+      const index = path.resolve(repo.root, (await repo.git('rev-parse', '--git-path', 'index')).trim());
+      fs.utimesSync(index, tick, tick);
+      const ref = await takeSnapshot(repo.root, 3);
+      assert.equal(await repo.git('show', `${ref}:racy`), 'new');
+    } finally {
+      repo.cleanup();
+    }
   });
 });

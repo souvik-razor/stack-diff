@@ -67,7 +67,17 @@ async function worktreeTree(root: string): Promise<string> {
   try {
     const realIndex = path.resolve(root, await gitValue(root, ['rev-parse', '--git-path', 'index']));
     // Starting from the real index means `add -A` only re-hashes changed files.
-    await fs.promises.copyFile(realIndex, tempIndex).catch(() => undefined);
+    // Keep the real index's mtime on the copy: git only re-hashes "racily clean"
+    // entries (mtime >= the index's), so a fresh mtime would hide a same-size
+    // edit made in the same tick as the last index write (racy git).
+    const copied = await fs.promises.copyFile(realIndex, tempIndex).then(
+      () => true,
+      () => false,
+    );
+    if (copied) {
+      const st = await fs.promises.stat(realIndex);
+      await fs.promises.utimes(tempIndex, st.atime, st.mtime);
+    }
     // fsmonitor off: a repo's config must not get to run a command just because we looked.
     await git(root, ['-c', 'core.fsmonitor=false', 'add', '-A'], env);
     return (await git(root, ['-c', 'core.fsmonitor=false', 'write-tree'], env)).trim();

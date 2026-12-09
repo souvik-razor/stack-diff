@@ -81,6 +81,8 @@ describe('stack-diff CLI', () => {
     let fake: NodeJS.Timeout;
 
     before(async () => {
+      // The VS Code-closed tests leave a queued control.json; the fake must not answer it.
+      fs.rmSync(controlFile(stateDir), { force: true });
       await writeJsonAtomic(stateFile(stateDir), { pid: process.pid, options: { baseRef: 'trunk' } });
       // Answer control.json the way the extension does.
       fake = setInterval(async () => {
