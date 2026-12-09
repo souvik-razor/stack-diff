@@ -2,24 +2,71 @@
   "name": "stack-diff",
   "displayName": "Stack Diff",
   "description": "Gutter diff, changed-file list and Explorer badges against the PR's base (merge-base), not HEAD. Plus working-tree snapshots.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "local",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/souvik-13/stack-diff.git" },
-  "engines": { "vscode": "^1.85.0" },
-  "main": "./extension.js",
-  "activationEvents": ["onStartupFinished"],
-  "extensionDependencies": ["vscode.git"],
-  "scripts": { "test": "node test.js" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/souvik-razor/stack-diff.git"
+  },
+  "engines": {
+    "vscode": "^1.85.0",
+    "node": ">=18"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionDependencies": [
+    "vscode.git"
+  ],
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "npm run check-types && npm run lint && node esbuild.js",
+    "watch": "node esbuild.js --watch & tsc --noEmit --watch --project tsconfig.json",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "package": "npm run check-types && npm run lint && node esbuild.js --production",
+    "check-types": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "compile-tests": "tsc -p tsconfig.test.json",
+    "test": "npm run compile-tests && node --test \"out/test/**/*.test.js\""
+  },
   "contributes": {
     "commands": [
-      { "command": "stackDiff.menu", "title": "Stack Diff: Options…" },
-      { "command": "stackDiff.setBase", "title": "Stack Diff: Change Base…" },
-      { "command": "stackDiff.toggleScope", "title": "Stack Diff: Toggle Scope (this PR / whole stack)" },
-      { "command": "stackDiff.togglePause", "title": "Stack Diff: Pause / Resume in This Workspace" },
-      { "command": "stackDiff.refresh", "title": "Stack Diff: Refresh" },
-      { "command": "stackDiff.snapshotNow", "title": "Stack Diff: Snapshot Edits Now" },
-      { "command": "stackDiff.restoreSnapshot", "title": "Stack Diff: Compare / Restore Snapshot…" }
+      {
+        "command": "stackDiff.menu",
+        "title": "Stack Diff: Options…"
+      },
+      {
+        "command": "stackDiff.setBase",
+        "title": "Stack Diff: Change Base…"
+      },
+      {
+        "command": "stackDiff.toggleScope",
+        "title": "Stack Diff: Toggle Scope (this PR / whole stack)"
+      },
+      {
+        "command": "stackDiff.togglePause",
+        "title": "Stack Diff: Pause / Resume in This Workspace"
+      },
+      {
+        "command": "stackDiff.refresh",
+        "title": "Stack Diff: Refresh"
+      },
+      {
+        "command": "stackDiff.snapshotNow",
+        "title": "Stack Diff: Snapshot Edits Now"
+      },
+      {
+        "command": "stackDiff.restoreSnapshot",
+        "title": "Stack Diff: Compare / Restore Snapshot…"
+      }
     ],
     "configuration": {
       "title": "Stack Diff",
@@ -31,7 +78,10 @@
         },
         "stackDiff.scope": {
           "type": "string",
-          "enum": ["pr", "stack"],
+          "enum": [
+            "pr",
+            "stack"
+          ],
           "enumDescriptions": [
             "Only this PR: diff against its base branch.",
             "Whole stack: follow stacked PRs (base branch that is itself a PR) down to the trunk."
@@ -62,5 +112,12 @@
         }
       }
     }
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "^22.20.7",
+    "@types/vscode": "1.85",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
   }
 }

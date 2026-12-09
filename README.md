@@ -21,12 +21,12 @@ Everything is configurable from the status bar, live, without reloading VS Code.
 
 ## Requirements
 
-| Tool | Why | Required? |
-| --- | --- | --- |
-| VS Code 1.85+ | Runs the extension | Yes |
-| git | Everything | Yes |
-| [GitHub CLI](https://cli.github.com) `gh`, logged in | Finds the PR's base and the stack | Recommended. Without it the base is `origin/HEAD`, else `origin/master` |
-| Node.js 18+ | The `stack-diff` CLI and the Claude hook | Only for the CLI |
+| Tool                                                 | Why                                      | Required?                                                               |
+| ---------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------- |
+| VS Code 1.85+                                        | Runs the extension                       | Yes                                                                     |
+| git                                                  | Everything                               | Yes                                                                     |
+| [GitHub CLI](https://cli.github.com) `gh`, logged in | Finds the PR's base and the stack        | Recommended. Without it the base is `origin/HEAD`, else `origin/master` |
+| Node.js 18+ | Building from source; the `stack-diff` CLI and the Claude hook | Only to build or use the CLI |
 
 ## Install
 
@@ -38,13 +38,15 @@ From a release `.vsix`:
 code --install-extension stack-diff-<version>.vsix
 ```
 
-Or build it from source:
+Or build it from source (Node.js 18+):
 
 ```sh
-git clone https://github.com/souvik-13/stack-diff.git ~/stack-diff
+git clone https://github.com/souvik-razor/stack-diff.git ~/stack-diff
 cd ~/stack-diff
-node test.js                      # self-check
-npx @vscode/vsce package
+npm install
+npm run compile                   # type-check, lint, bundle to dist/
+npm test                          # optional self-check
+npx @vscode/vsce package          # runs the production build itself
 code --install-extension stack-diff-*.vsix --force
 ```
 
@@ -55,25 +57,26 @@ editors and terminals open.
 ### 2. The CLI (optional, for agents and scripts)
 
 ```sh
-ln -sf ~/stack-diff/cli.js ~/.local/bin/stack-diff   # any directory on your PATH
+ln -sf ~/stack-diff/dist/cli.js ~/.local/bin/stack-diff   # any directory on your PATH
 stack-diff help
 ```
 
-The link points into the clone, so `git pull` updates the CLI.
+The CLI is built by `npm run compile` (step 1). The link points into the
+clone, so `git pull && npm run compile` updates it.
 
 ## Use
 
 Open a git repo. The status bar (bottom left) shows the mode and the number of
 changed files:
 
-| Status bar | Meaning |
-| --- | --- |
-| `⇄ 56` | Comparing against this PR's base, 56 files changed |
-| `☰ 58` | Whole PR stack |
-| `📌 main 12` | Custom base you picked |
-| `⇄ ⟳` | Finding the base |
-| `⇄ ⚠` | Problem; hover for the reason |
-| `⊘` | Paused in this workspace |
+| Status bar   | Meaning                                            |
+| ------------ | -------------------------------------------------- |
+| `⇄ 56`       | Comparing against this PR's base, 56 files changed |
+| `☰ 58`      | Whole PR stack                                     |
+| `📌 main 12` | Custom base you picked                             |
+| `⇄ ⟳`        | Finding the base                                   |
+| `⇄ ⚠`        | Problem; hover for the reason                      |
+| `⊘`          | Paused in this workspace                           |
 
 Hover for the base and its commit. **Click for the menu:**
 
@@ -113,14 +116,14 @@ side is always your working tree, so the gutter matches what's in the editor.
 Menu choices apply to the current workspace only and are stored in VS Code,
 never in the repo. These settings are the defaults for every workspace:
 
-| Setting | Default | |
-| --- | --- | --- |
-| `stackDiff.baseRef` | `""` | A fixed base, e.g. `origin/main`. Empty = auto |
-| `stackDiff.scope` | `pr` | `pr` or `stack` |
-| `stackDiff.gutter` | `true` | Gutter markers |
-| `stackDiff.explorerDecorations` | `true` | Explorer badges |
-| `stackDiff.snapshot.enabled` | `true` | Snapshot 30 s after the last save |
-| `stackDiff.snapshot.keep` | `50` | Snapshots kept per worktree |
+| Setting                         | Default |                                                |
+| ------------------------------- | ------- | ---------------------------------------------- |
+| `stackDiff.baseRef`             | `""`    | A fixed base, e.g. `origin/main`. Empty = auto |
+| `stackDiff.scope`               | `pr`    | `pr` or `stack`                                |
+| `stackDiff.gutter`              | `true`  | Gutter markers                                 |
+| `stackDiff.explorerDecorations` | `true`  | Explorer badges                                |
+| `stackDiff.snapshot.enabled`    | `true`  | Snapshot 30 s after the last save              |
+| `stackDiff.snapshot.keep`       | `50`    | Snapshots kept per worktree                    |
 
 ### Snapshots
 
@@ -214,6 +217,12 @@ Before Claude runs `git reset --hard`, `checkout`, `switch`, `clean`, `stash`,
 snapshots the working tree. It shows you the undo command. It never blocks the
 command: if anything fails, the command runs anyway.
 
+It only acts on the repo Claude's session is in. For `git -C <other repo> …`
+it does nothing, because the hook runs before you approve the command, and
+running git in a folder named by the command could execute that repo's
+config. It also only counts `git` where a command starts, not inside an
+`echo`, a `grep` pattern or a commit message.
+
 Add to `~/.claude/settings.json`, merging with any `hooks` you already have:
 
 ```json
@@ -223,7 +232,11 @@ Add to `~/.claude/settings.json`, merging with any `hooks` you already have:
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "node \"$HOME/stack-diff/claude/hooks/snapshot-before-git.js\"", "timeout": 30 }
+          {
+            "type": "command",
+            "command": "node \"$HOME/stack-diff/dist/claude-hook.js\"",
+            "timeout": 30
+          }
         ]
       }
     ]
@@ -256,13 +269,13 @@ change the user's editor view.
 ## Update
 
 ```sh
-cd ~/stack-diff && git pull && node test.js
+cd ~/stack-diff && git pull && npm install && npm run compile
 npx @vscode/vsce package
 code --install-extension stack-diff-*.vsix --force
 ```
 
 Then **Developer: Restart Extension Host**. The CLI, skill and hook update
-with the `git pull`.
+with the `git pull` and `npm run compile`.
 
 ## Uninstall
 
@@ -281,21 +294,33 @@ rm -rf "$(git rev-parse --absolute-git-dir)/stack-diff"                         
 
 ## Development
 
+TypeScript, bundled with esbuild, linted and formatted with Biome. The layout
+follows Microsoft's [extension samples](https://github.com/microsoft/vscode-extension-samples)
+(`esbuild-sample`, `source-control-sample`).
+
 ```sh
-node test.js     # parsers, stack walk, snapshots, CLI, control.json, Claude hook
-code --extensionDevelopmentPath="$PWD" <some repo>   # try it in a separate window
+npm install
+npm run compile      # type-check + lint + bundle to dist/
+npm run watch        # rebuild on change
+npm test             # compiles tests to out/, runs them with node --test
+npm run lint         # Biome; `npm run format` fixes what it can
+npm run package      # production bundle (vsce runs this itself)
 ```
 
-In that window, **Developer: Reload Window** picks up code changes without
-touching your main VS Code window.
+Press **F5** in VS Code to open an Extension Development Host with the
+extension loaded and rebuilt on save. **Developer: Reload Window** in that
+window picks up changes without touching your main VS Code window.
 
-| File | |
-| --- | --- |
-| `extension.js` | VS Code side: gutter, Source Control, badges, status bar, menu, control.json |
-| `lib.js` | git/gh logic shared by the extension, the CLI and the hook (no VS Code imports) |
-| `cli.js` | `stack-diff` CLI |
-| `claude/` | Claude Code skill and hook |
-| `test.js` | Self-check; runs in a throwaway repo |
+| Path                | What                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `src/core/`         | git/gh logic shared by the extension, the CLI and the hook. No VS Code imports        |
+| `src/extension/`    | One class per concern: repo tracker, Source Control, badges, status bar, menu, base picker, snapshots, agent control |
+| `src/cli/`          | `stack-diff` CLI: argument parsing in `main.ts`, one file per command group           |
+| `src/claude-hook/`  | Claude Code hook                                                                      |
+| `test/`             | `node --test` suites per area, sharing a throwaway-repo helper                        |
+| `claude/skills/`    | Claude Code skill                                                                     |
+| `esbuild.js`        | Bundles `dist/extension.js`, `dist/cli.js`, `dist/claude-hook.js`                     |
+| `docs/specs/`       | Design notes                                                                          |
 
 ## Limits
 
