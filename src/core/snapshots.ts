@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { resolveCommit } from './base';
-import { UserError } from './errors';
+import { CommandError, UserError } from './errors';
 import { git, gitValue, splitNul } from './git';
 
 const REF_PREFIX = 'refs/snapshots';
@@ -81,6 +81,23 @@ function refStamp(date: Date): string {
   return date.toISOString().replace(/[-:]/g, '').replace('T', '-').replace('.', '-').replace('Z', '');
 }
 
+/** Used only when git has no user identity configured (fresh machines, CI). */
+const FALLBACK_IDENTITY = ['-c', 'user.name=stack-diff', '-c', 'user.email=stack-diff@localhost'];
+
+/**
+ * `git commit-tree`, with the user's identity when they have one. Snapshot
+ * commits are local and never pushed, so a fallback author is fine.
+ */
+async function commitTree(root: string, tree: string, parent: string, message: string): Promise<string> {
+  const args = ['commit-tree', tree, '-p', parent, '-m', message];
+  try {
+    return await gitValue(root, args);
+  } catch (error) {
+    if (!(error instanceof CommandError) || !/identity|who you are/i.test(error.stderr)) throw error;
+    return gitValue(root, [...FALLBACK_IDENTITY, '-c', 'user.useConfigOnly=false', ...args]);
+  }
+}
+
 /**
  * Snapshots the working tree and keeps the newest `keep`. Returns the new
  * ref, or undefined when nothing changed since the last snapshot.
@@ -95,14 +112,7 @@ export async function takeSnapshot(root: string, keep: number): Promise<string |
   if (existing[0]?.tree === tree) return undefined;
 
   const now = new Date();
-  const commit = await gitValue(root, [
-    'commit-tree',
-    tree,
-    '-p',
-    head,
-    '-m',
-    `${SUBJECT_PREFIX}${now.toISOString()}`,
-  ]);
+  const commit = await commitTree(root, tree, head, `${SUBJECT_PREFIX}${now.toISOString()}`);
   const ref = `${snapshotNamespace(root)}/${refStamp(now)}`;
   await git(root, ['update-ref', ref, commit]);
   for (const old of existing.slice(Math.max(keep - 1, 0))) {

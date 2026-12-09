@@ -87,6 +87,26 @@ describe('snapshots', () => {
     }
   });
 
+  it('works without a git identity (fresh machines, CI)', async () => {
+    const saved = { global: process.env.GIT_CONFIG_GLOBAL, system: process.env.GIT_CONFIG_NOSYSTEM };
+    process.env.GIT_CONFIG_GLOBAL = '/dev/null';
+    process.env.GIT_CONFIG_NOSYSTEM = '1';
+    await repo.git('config', 'user.useConfigOnly', 'true');
+    try {
+      repo.write('a', 'no-identity');
+      assert.ok(await takeSnapshot(repo.root, 3));
+    } finally {
+      await repo.git('config', '--unset', 'user.useConfigOnly');
+      for (const [key, value] of [
+        ['GIT_CONFIG_GLOBAL', saved.global],
+        ['GIT_CONFIG_NOSYSTEM', saved.system],
+      ] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
   it('findSnapshot resolves latest, names and commit prefixes', async () => {
     const [latest] = await listSnapshots(repo.root);
     assert.ok(latest);
