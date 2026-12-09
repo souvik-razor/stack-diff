@@ -1,4 +1,6 @@
 test.js
 cli.js
+claude/**
 *.vsix
 .git/**
+.gitignore

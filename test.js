@@ -149,6 +149,28 @@ assert.strictEqual(relInside('/r', '/r2/b.go'), undefined);
     const sc = await stackCommits(root, 'trunk');
     assert.strictEqual(sc.from, head);
     assert.deepStrictEqual(sc.commits.map((c) => c.subject), ['two\twith tab', 'one']);
+
+    // Claude Code hook: snapshot before risky git commands only.
+    const { RISKY } = require('./claude/hooks/snapshot-before-git');
+    for (const c of ['git reset --hard', 'git -C /x checkout -- .', 'git clean -fd', 'cd a && git stash', 'git -c x=y rebase main', 'git restore .'])
+      assert.ok(RISKY.test(c), `risky: ${c}`);
+    for (const c of ['git status', 'git diff', 'git log', 'git reset --soft HEAD~1', 'git commit -m checkout', 'gitk checkout'])
+      assert.ok(!RISKY.test(c), `not risky: ${c}`);
+    const hook = (command, cwd) => new Promise((resolve) => {
+      const p = require('child_process').spawn(process.execPath, [path.join(__dirname, 'claude/hooks/snapshot-before-git.js')]);
+      let out = '';
+      p.stdout.on('data', (d) => { out += d; });
+      p.on('close', (code) => resolve({ code, out }));
+      p.stdin.end(JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd }));
+    });
+    const before = (await listSnapshots(root)).length;
+    assert.deepStrictEqual(await hook('git status', root), { code: 0, out: '' }, 'safe command: no snapshot');
+    w('b', 'b2-unsaved');
+    const hr = await hook('git checkout -- .', root);
+    assert.strictEqual(hr.code, 0);
+    assert.match(JSON.parse(hr.out).systemMessage, /restore latest --yes/);
+    assert.strictEqual((await listSnapshots(root)).length, before + 1, 'risky command: snapshot taken');
+    assert.strictEqual((await hook('git reset --hard', '/')).code, 0, 'not a repo: still exits 0');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
