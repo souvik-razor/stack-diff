@@ -4,6 +4,8 @@
   "description": "Gutter diff, changed-file list and Explorer badges against the PR's base (merge-base), not HEAD. Plus working-tree snapshots.",
   "version": "0.1.0",
   "publisher": "local",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/souvik-13/stack-diff.git" },
   "engines": { "vscode": "^1.85.0" },
   "main": "./extension.js",
   "activationEvents": ["onStartupFinished"],

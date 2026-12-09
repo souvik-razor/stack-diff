@@ -44,7 +44,7 @@ Or build it from source:
 git clone https://github.com/souvik-13/stack-diff.git ~/stack-diff
 cd ~/stack-diff
 node test.js                      # self-check
-npx @vscode/vsce package --allow-missing-repository --skip-license
+npx @vscode/vsce package
 code --install-extension stack-diff-*.vsix --force
 ```
 
@@ -257,7 +257,7 @@ change the user's editor view.
 
 ```sh
 cd ~/stack-diff && git pull && node test.js
-npx @vscode/vsce package --allow-missing-repository --skip-license
+npx @vscode/vsce package
 code --install-extension stack-diff-*.vsix --force
 ```
 
@@ -305,3 +305,7 @@ touching your main VS Code window.
 - A repo opened through a symlinked path gets no gutter markers.
 - The "after" side is always the working tree. A fixed commit-to-commit range
   isn't supported yet.
+
+## License
+
+[MIT](LICENSE)
