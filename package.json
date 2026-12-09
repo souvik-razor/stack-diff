@@ -2,7 +2,7 @@
   "name": "stack-diff",
   "displayName": "Stack Diff",
   "description": "Gutter diff, changed-file list and Explorer badges against the PR's base (merge-base), not HEAD. Plus working-tree snapshots.",
-  "version": "0.2.0",
+  "version": "0.0.1",
   "publisher": "local",
   "license": "MIT",
   "repository": {
@@ -42,11 +42,11 @@
     "commands": [
       {
         "command": "stackDiff.menu",
-        "title": "Stack Diff: Options\u2026"
+        "title": "Stack Diff: Options…"
       },
       {
         "command": "stackDiff.setBase",
-        "title": "Stack Diff: Change Base\u2026"
+        "title": "Stack Diff: Change Base…"
       },
       {
         "command": "stackDiff.toggleScope",
@@ -66,7 +66,7 @@
       },
       {
         "command": "stackDiff.restoreSnapshot",
-        "title": "Stack Diff: Compare / Restore Snapshot\u2026"
+        "title": "Stack Diff: Compare / Restore Snapshot…"
       }
     ],
     "configuration": {
