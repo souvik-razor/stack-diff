@@ -1,0 +1,49 @@
+# Push a tag matching package.json's version to publish a GitHub Release:
+#   git tag v0.2.0 && git push origin v0.2.0
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Tag must match package.json version
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
+            exit 1
+          fi
+
+      - run: npm run compile
+      - run: npm test
+
+      # vsce runs vscode:prepublish, which rebuilds dist/ minified.
+      - run: npm run vsix
+
+      - name: Collect release files
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          mkdir release
+          cp "stack-diff-${version}.vsix" release/
+          cp dist/cli.js release/stack-diff-cli.js
+          cp dist/claude-hook.js release/stack-diff-claude-hook.js
+          chmod +x release/*.js
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" release/* --title "${GITHUB_REF_NAME}" --generate-notes --verify-tag

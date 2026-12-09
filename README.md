@@ -32,10 +32,11 @@ Everything is configurable from the status bar, live, without reloading VS Code.
 
 ### 1. The extension
 
-From a release `.vsix`:
+From the latest [GitHub Release](https://github.com/souvik-razor/stack-diff/releases):
 
 ```sh
-code --install-extension stack-diff-<version>.vsix
+gh release download -R souvik-razor/stack-diff -p '*.vsix'   # or download it from the Releases page
+code --install-extension stack-diff-*.vsix
 ```
 
 Or build it from source (Node.js 18+):
@@ -46,7 +47,7 @@ cd ~/stack-diff
 npm install
 npm run compile                   # type-check, lint, bundle to dist/
 npm test                          # optional self-check
-npx @vscode/vsce package          # runs the production build itself
+npm run vsix                      # production build + stack-diff-<version>.vsix
 code --install-extension stack-diff-*.vsix --force
 ```
 
@@ -56,13 +57,23 @@ editors and terminals open.
 
 ### 2. The CLI (optional, for agents and scripts)
 
+From a release: a single file that runs on Node.js 18+, nothing else needed.
+
 ```sh
-ln -sf ~/stack-diff/dist/cli.js ~/.local/bin/stack-diff   # any directory on your PATH
+gh release download -R souvik-razor/stack-diff -p 'stack-diff-cli.js'
+install -m 755 stack-diff-cli.js ~/.local/bin/stack-diff   # any directory on your PATH
 stack-diff help
 ```
 
-The CLI is built by `npm run compile` (step 1). The link points into the
-clone, so `git pull && npm run compile` updates it.
+From a source build (step 1), link it instead, so `git pull && npm run compile`
+updates it:
+
+```sh
+ln -sf ~/stack-diff/dist/cli.js ~/.local/bin/stack-diff
+```
+
+The Claude hook ships the same way, as `stack-diff-claude-hook.js` in each
+release.
 
 ## Use
 
@@ -270,12 +281,24 @@ change the user's editor view.
 
 ```sh
 cd ~/stack-diff && git pull && npm install && npm run compile
-npx @vscode/vsce package
+npm run vsix
 code --install-extension stack-diff-*.vsix --force
 ```
 
 Then **Developer: Restart Extension Host**. The CLI, skill and hook update
-with the `git pull` and `npm run compile`.
+with the `git pull` and `npm run compile`. From releases: download the new
+files and install them the same way as the first time.
+
+## Releasing
+
+1. Bump `version` in `package.json` and commit.
+2. Tag and push: `git tag v0.2.1 && git push origin v0.2.1`.
+
+The [Release workflow](.github/workflows/release.yml) checks the tag matches
+`package.json`, runs the checks and tests, and publishes a GitHub Release with
+`stack-diff-<version>.vsix`, `stack-diff-cli.js` and
+`stack-diff-claude-hook.js`. [CI](.github/workflows/ci.yml) runs the same
+checks and packaging on every push to `main` and every pull request.
 
 ## Uninstall
 
@@ -304,7 +327,8 @@ npm run compile      # type-check + lint + bundle to dist/
 npm run watch        # rebuild on change
 npm test             # compiles tests to out/, runs them with node --test
 npm run lint         # Biome; `npm run format` fixes what it can
-npm run package      # production bundle (vsce runs this itself)
+npm run package      # production bundle
+npm run vsix         # production bundle + .vsix
 ```
 
 Press **F5** in VS Code to open an Extension Development Host with the

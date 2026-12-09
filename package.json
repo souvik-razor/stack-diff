@@ -35,17 +35,18 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "compile-tests": "tsc -p tsconfig.test.json",
-    "test": "npm run compile-tests && node --test \"out/test/**/*.test.js\""
+    "test": "npm run compile-tests && node --test \"out/test/**/*.test.js\"",
+    "vsix": "vsce package"
   },
   "contributes": {
     "commands": [
       {
         "command": "stackDiff.menu",
-        "title": "Stack Diff: Options…"
+        "title": "Stack Diff: Options\u2026"
       },
       {
         "command": "stackDiff.setBase",
-        "title": "Stack Diff: Change Base…"
+        "title": "Stack Diff: Change Base\u2026"
       },
       {
         "command": "stackDiff.toggleScope",
@@ -65,7 +66,7 @@
       },
       {
         "command": "stackDiff.restoreSnapshot",
-        "title": "Stack Diff: Compare / Restore Snapshot…"
+        "title": "Stack Diff: Compare / Restore Snapshot\u2026"
       }
     ],
     "configuration": {
@@ -117,6 +118,7 @@
     "@biomejs/biome": "^2.6.10",
     "@types/node": "^22.20.7",
     "@types/vscode": "1.85",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   }
