@@ -1,0 +1,64 @@
+{
+  "name": "stack-diff",
+  "displayName": "Stack Diff",
+  "description": "Gutter diff, changed-file list and Explorer badges against the PR's base (merge-base), not HEAD. Plus working-tree snapshots.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "extensionDependencies": ["vscode.git"],
+  "scripts": { "test": "node test.js" },
+  "contributes": {
+    "commands": [
+      { "command": "stackDiff.menu", "title": "Stack Diff: Options…" },
+      { "command": "stackDiff.setBase", "title": "Stack Diff: Change Base…" },
+      { "command": "stackDiff.toggleScope", "title": "Stack Diff: Toggle Scope (this PR / whole stack)" },
+      { "command": "stackDiff.togglePause", "title": "Stack Diff: Pause / Resume in This Workspace" },
+      { "command": "stackDiff.refresh", "title": "Stack Diff: Refresh" },
+      { "command": "stackDiff.snapshotNow", "title": "Stack Diff: Snapshot Edits Now" },
+      { "command": "stackDiff.restoreSnapshot", "title": "Stack Diff: Compare / Restore Snapshot…" }
+    ],
+    "configuration": {
+      "title": "Stack Diff",
+      "properties": {
+        "stackDiff.baseRef": {
+          "type": "string",
+          "default": "",
+          "description": "Default base to diff against (uses its merge-base with HEAD). Empty: the open PR's base via gh, else origin/HEAD, else origin/master. Overrides scope. The status bar menu can override this per workspace."
+        },
+        "stackDiff.scope": {
+          "type": "string",
+          "enum": ["pr", "stack"],
+          "enumDescriptions": [
+            "Only this PR: diff against its base branch.",
+            "Whole stack: follow stacked PRs (base branch that is itself a PR) down to the trunk."
+          ],
+          "default": "pr",
+          "description": "Default for how far down to diff when the base comes from the PR."
+        },
+        "stackDiff.gutter": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show gutter markers against the PR base."
+        },
+        "stackDiff.explorerDecorations": {
+          "type": "boolean",
+          "default": true,
+          "description": "Badge and color files changed since the PR base in the Explorer (M/A/D/U, parent folders tinted)."
+        },
+        "stackDiff.snapshot.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Snapshot the whole working tree (tracked + untracked, not .gitignore'd) 30 s after the last save, into refs/snapshots/. Skipped when nothing changed."
+        },
+        "stackDiff.snapshot.keep": {
+          "type": "number",
+          "default": 50,
+          "minimum": 1,
+          "description": "Snapshots kept per worktree; older ones are deleted."
+        }
+      }
+    }
+  }
+}
